@@ -1,0 +1,30 @@
+.dashboard-page {
+    min-height: 100vh;
+    padding: 48px;
+}
+
+.dashboard-card {
+    max-width: 720px;
+
+    padding: 48px;
+
+    background-color: var(--color-white);
+
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: var(--radius-lg);
+
+    box-shadow: var(--shadow-soft);
+}
+
+.dashboard-title {
+    margin-bottom: 16px;
+
+    font-size: 42px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+}
+
+.dashboard-text {
+    font-size: 18px;
+    color: var(--color-text-secondary);
+}

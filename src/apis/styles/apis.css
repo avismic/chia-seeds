@@ -1,0 +1,64 @@
+.apis-page {
+    min-height: 100vh;
+    padding: 48px;
+}
+
+.apis-layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 32px;
+}
+
+.apis-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.api-button {
+    width: 100%;
+
+    padding: 18px 20px;
+
+    background-color: var(--color-white);
+
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: var(--radius-md);
+
+    box-shadow: var(--shadow-soft);
+
+    text-align: left;
+
+    font-size: 16px;
+    font-weight: 500;
+
+    transition:
+        transform var(--transition-default),
+        border-color var(--transition-default);
+}
+
+.api-button:hover {
+    transform: translateY(-2px);
+
+    border-color: rgba(0, 0, 0, 0.12);
+}
+
+.apis-display-card {
+    min-height: 600px;
+
+    padding: 40px;
+
+    background-color: var(--color-white);
+
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: var(--radius-lg);
+
+    box-shadow: var(--shadow-soft);
+}
+
+.apis-display-content {
+    font-size: 20px;
+    line-height: 1.7;
+
+    color: var(--color-text-secondary);
+}

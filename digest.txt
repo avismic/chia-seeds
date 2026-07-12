@@ -1,0 +1,635 @@
+Directory structure:
+└── chia-seeds/
+    ├── README.md
+    ├── index.html
+    ├── server/
+    │   ├── db.js
+    │   ├── index.js
+    │   ├── package.json
+    │   └── routes/
+    │       └── auth.js
+    └── src/
+        ├── components/
+        │   └── layout.js
+        ├── config/
+        │   └── env.js
+        ├── core/
+        │   ├── app.js
+        │   ├── router.js
+        │   └── state.js
+        ├── dashboard/
+        │   ├── dashboard.js
+        │   └── styles/
+        │       └── dashboard.css
+        ├── login/
+        │   ├── login.js
+        │   └── styles/
+        │       └── login.css
+        ├── services/
+        │   └── api.js
+        ├── styles/
+        │   └── global.css
+        └── utils/
+            └── auth.js
+
+================================================
+FILE: README.md
+================================================
+"# chia-seeds" 
+
+
+
+================================================
+FILE: index.html
+================================================
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+        <title>Chia Seeds</title>
+
+        <link rel="stylesheet" href="./src/styles/global.css" />
+        <link rel="stylesheet" href="./src/login/styles/login.css" />
+        <link rel="stylesheet" href="./src/dashboard/styles/dashboard.css" />
+    </head>
+
+    <body>
+        <div id="app"></div>
+
+        <script type="module" src="./src/core/app.js"></script>
+    </body>
+</html>
+
+
+================================================
+FILE: server/db.js
+================================================
+const { Pool } = require('pg');
+
+const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: {
+        rejectUnauthorized: false,
+    },
+});
+
+module.exports = pool;
+
+
+================================================
+FILE: server/index.js
+================================================
+require("dotenv").config();
+
+const express = require("express");
+const cors = require("cors");
+const pool = require("./db");
+
+const authRoutes = require("./routes/auth");
+
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+app.use("/api/auth", authRoutes);
+
+app.get("/", (req, res) => {
+  res.json({
+    message: "Server is running",
+  });
+});
+
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
+
+setInterval(() => {
+  console.log("server alive");
+}, 3000);
+
+
+
+================================================
+FILE: server/package.json
+================================================
+{
+  "name": "server",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.20.0"
+  }
+}
+
+
+
+================================================
+FILE: server/routes/auth.js
+================================================
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+
+const pool = require('../db');
+
+const router = express.Router();
+
+router.post('/login', async (req, res) => {
+    try {
+        const { username, password } = req.body;
+
+        if (!username || !password) {
+            return res.status(400).json({
+                success: false,
+                message: 'Username and password are required',
+            });
+        }
+
+        const result = await pool.query(
+            'SELECT * FROM users WHERE username = $1',
+            [username]
+        );
+
+        const user = result.rows[0];
+
+        if (!user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid credentials',
+            });
+        }
+
+        const isPasswordValid = bcrypt.compareSync(
+            password,
+            user.password_hash
+        );
+
+        if (!isPasswordValid) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid credentials',
+            });
+        }
+
+        const token = jwt.sign(
+            {
+                id: user.id,
+                username: user.username,
+            },
+            process.env.JWT_SECRET,
+            {
+                expiresIn: '7d',
+            }
+        );
+
+        res.json({
+            success: true,
+            token,
+            user: {
+                id: user.id,
+                username: user.username,
+            },
+        });
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: 'Internal server error',
+        });
+    }
+});
+
+module.exports = router;
+
+
+================================================
+FILE: src/components/layout.js
+================================================
+[Empty file]
+
+
+================================================
+FILE: src/config/env.js
+================================================
+export const API_BASE_URL = 'http://localhost:8000/api';
+
+
+================================================
+FILE: src/core/app.js
+================================================
+import { initRouter } from './router.js';
+
+document.addEventListener('DOMContentLoaded', () => {
+    initRouter();
+});
+
+
+================================================
+FILE: src/core/router.js
+================================================
+import { renderLoginPage } from "../login/login.js";
+import { renderDashboardPage } from "../dashboard/dashboard.js";
+
+import { isAuthenticated } from "../utils/auth.js";
+
+export function initRouter() {
+  const path = window.location.pathname;
+
+  if (isAuthenticated() && (path === "/" || path === "/index.html")) {
+    renderDashboardPage();
+    return;
+  }
+
+  switch (path) {
+    case "/":
+    case "/index.html":
+    case "/login":
+      renderLoginPage();
+      break;
+
+    case "/dashboard":
+      renderDashboardPage();
+      break;
+
+    default:
+      renderNotFoundPage();
+  }
+}
+
+function renderNotFoundPage() {
+  const app = document.getElementById("app");
+
+  app.innerHTML = `
+        <div>
+            <h1>404</h1>
+            <p>Page not found</p>
+        </div>
+    `;
+}
+
+
+
+================================================
+FILE: src/core/state.js
+================================================
+[Empty file]
+
+
+================================================
+FILE: src/dashboard/dashboard.js
+================================================
+import './styles/dashboard.css';
+
+export function renderDashboardPage() {
+    const app = document.getElementById('app');
+
+    app.innerHTML = `
+        <div class="dashboard-page">
+            <div class="dashboard-card">
+                <h1 class="dashboard-title">
+                    Welcome to Chia Seeds
+                </h1>
+
+                <p class="dashboard-text">
+                    You are logged in successfully.
+                </p>
+            </div>
+        </div>
+    `;
+}
+
+
+================================================
+FILE: src/dashboard/styles/dashboard.css
+================================================
+.dashboard-page {
+    min-height: 100vh;
+    padding: 48px;
+}
+
+.dashboard-card {
+    max-width: 720px;
+
+    padding: 48px;
+
+    background-color: var(--color-white);
+
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: var(--radius-lg);
+
+    box-shadow: var(--shadow-soft);
+}
+
+.dashboard-title {
+    margin-bottom: 16px;
+
+    font-size: 42px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+}
+
+.dashboard-text {
+    font-size: 18px;
+    color: var(--color-text-secondary);
+}
+
+
+================================================
+FILE: src/login/login.js
+================================================
+import { loginUser } from "../services/api.js";
+import { saveToken } from "../utils/auth.js";
+
+export function renderLoginPage() {
+  const app = document.getElementById("app");
+
+  app.innerHTML = `
+        <div class="login-page">
+            <div class="login-card">
+                <h1 class="login-title">Login</h1>
+
+                <form class="login-form" id="login-form">
+                    <div class="login-field">
+                        <label>Username</label>
+
+                        <input
+                            id="username"
+                            type="text"
+                            placeholder="Enter username"
+                        />
+                    </div>
+
+                    <div class="login-field">
+                        <label>Password</label>
+
+                        <input
+                            id="password"
+                            type="password"
+                            placeholder="Enter password"
+                        />
+                    </div>
+
+                    <button
+                        type="submit"
+                        class="login-button"
+                    >
+                        Login
+                    </button>
+                </form>
+            </div>
+        </div>
+    `;
+
+  initializeLoginForm();
+}
+
+function initializeLoginForm() {
+  const form = document.getElementById("login-form");
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const username = document.getElementById("username").value;
+
+    const password = document.getElementById("password").value;
+
+    const response = await loginUser({
+      username,
+      password,
+    });
+
+    console.log(response);
+
+    if (response.success) {
+      saveToken(response.token);
+
+      window.location.pathname = '/dashboard';
+    } else {
+      alert(response.message);
+    }
+  });
+}
+
+
+
+================================================
+FILE: src/login/styles/login.css
+================================================
+.login-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 100vh;
+    padding: 32px;
+}
+
+.login-card {
+    width: 100%;
+    max-width: 420px;
+
+    padding: 48px;
+
+    background-color: var(--color-white);
+
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: var(--radius-lg);
+
+    box-shadow: var(--shadow-soft);
+}
+
+.login-title {
+    margin-bottom: 40px;
+
+    font-size: 40px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+
+    text-align: center;
+}
+
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.login-field {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.login-field label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+}
+
+.login-field input {
+    width: 100%;
+
+    padding: 16px 18px;
+
+    background-color: #fbfbfd;
+
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+
+    font-size: 17px;
+    color: var(--color-text-primary);
+}
+
+.login-field input:focus {
+    border-color: #0071e3;
+
+    box-shadow:
+        0 0 0 4px rgba(0, 113, 227, 0.12);
+}
+
+.login-button {
+    margin-top: 8px;
+
+    padding: 16px;
+
+    background-color: var(--color-text-primary);
+    color: var(--color-white);
+
+    border: none;
+    border-radius: var(--radius-md);
+
+    font-size: 17px;
+    font-weight: 500;
+}
+
+.login-button:hover {
+    opacity: 0.92;
+}
+
+
+================================================
+FILE: src/services/api.js
+================================================
+import { API_BASE_URL } from '../config/env.js';
+
+export async function loginUser(payload) {
+    const response = await fetch(
+        `${API_BASE_URL}/auth/login`,
+        {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+        }
+    );
+
+    return response.json();
+}
+
+
+================================================
+FILE: src/styles/global.css
+================================================
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --color-white: #ffffff;
+    --color-off-white: #f5f5f7;
+    --color-text-primary: #1d1d1f;
+    --color-text-secondary: #6e6e73;
+    --color-border: #d2d2d7;
+
+    --shadow-soft:
+        0 4px 24px rgba(0, 0, 0, 0.04);
+
+    --radius-md: 18px;
+    --radius-lg: 24px;
+
+    --transition-default: 200ms ease;
+}
+
+html {
+    font-size: 16px;
+}
+
+body {
+    font-family:
+        -apple-system,
+        BlinkMacSystemFont,
+        'SF Pro Display',
+        'Helvetica Neue',
+        sans-serif;
+
+    background-color: var(--color-off-white);
+    color: var(--color-text-primary);
+
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+button,
+input {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+    transition: all var(--transition-default);
+}
+
+input {
+    outline: none;
+    transition:
+        border-color var(--transition-default),
+        box-shadow var(--transition-default);
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+
+================================================
+FILE: src/utils/auth.js
+================================================
+export function saveToken(token) {
+    localStorage.setItem('token', token);
+}
+
+export function getToken() {
+    return localStorage.getItem('token');
+}
+
+export function logout() {
+    localStorage.removeItem('token');
+}
+
+export function isAuthenticated() {
+    return Boolean(getToken());
+}
+
